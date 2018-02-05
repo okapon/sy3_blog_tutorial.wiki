@@ -3,20 +3,21 @@
 Symfonyのバージョン Symfony3.4.x
 
 動作検証環境
-Max OSX
-PHP: 7.1.13 
-MySQL: 5.6
 
-1. Symfonyのインストールと設定
+* Max OSX
+* PHP: 7.1.13 
+* MySQL: 5.6
+
+## 1. Symfonyのインストールと設定
 
 PHPとcomposer、MySQLは事前にインストールしてください。
 
-Symfony3.4をいいストールする場合 [symfony-installer](https://github.com/symfony/symfony-installer) も利用することがきますが、Symfony4系では利用できなくなることからcomposerを使ったインストールをおすすめします。
+Symfony3.4をインストールする場合 [symfony-installer](https://github.com/symfony/symfony-installer) も利用することがきますが、Symfony4系では利用できなくなることからcomposerを使ったインストールをおすすめします。
 
 以下コマンドを実行しsymfonyアプリケーションをインストールします。
 
 ```
-composer create-project symfony/framework-standard-edition symfony_blog_tutorial "3.4.*"
+$ composer create-project symfony/framework-standard-edition symfony_blog_tutorial "3.4.*"
 ```
 
 インストール時にいくつか質問を聞かれますが、基本的にデフォルトのまま全部Enterでかまいません。Mysqlのユーザー名パスワードなど必要があればご自身の環境に合うように適宜変更してください。
@@ -26,7 +27,7 @@ composer create-project symfony/framework-standard-edition symfony_blog_tutorial
 Symfonyをphpビルトインwebサーバーで立ち上げます
 
 ```
-bin/console server:start
+$ bin/console server:start
 ```
 
 http://127.0.0.1:8000/ にアクセスしてみて wellcomeページが表示されればインストールは成功です。
@@ -193,11 +194,16 @@ class BlogController extends Controller
         ]);
     }
 ```
-Controllerの先頭でuse文を追記してますので注意して下さい。
 
-テンプレート
+Controllerの先頭でuse文を追記してますので注意して下さい。
+`$this->getDoctrine()->getManager()` でEntityManagerを取得し
+`$em->getRepository()` でリポジトリクラスを取得します。そのリポジトリ経由でPostエンティティを取得してきます。
+`findAll()`メソッドはリポジトリクラスが標準で備えているメソッドでデータベースのpostテーブルに登録されてている情報を全件取得してきます。
+
+それではテンプレートで一覧を表示してみたいと思います。
 
 ```twig
+{# app/Resources/views/blog/index.html.twig #}
 <h1>Blog posts</h1>
 {% if posts | length > 0 %}
   <table class="table" border="1">
@@ -226,14 +232,14 @@ Controllerの先頭でuse文を追記してますので注意して下さい。
 
 データベースにデータが入っていないので「No Posts」と表示されると思います。 それではデータベースにデータを入れてみます。
 
-```
+```sql
 mysql> INSERT INTO Post (title, content, createdAt, updatedAt) values ('初めての投稿', '初めての投稿です。', NOW(), NOW());
 ```
 
 再度アクセスすると追加した記事が表示されます。
 
 
-# 4. 記事詳細ページの作成
+## 4. 記事詳細ページの作成
 
 続いて個別記事の詳細ページを作ります。
 
@@ -264,9 +270,10 @@ class BlogController extends Controller
 
 テンプレート
 
-`app/Resources/views/blog/show.html.twig`
 
-```
+
+```twig
+{# app/Resources/views/blog/show.html.twig #}
 <h1>{{ post.title }}</h1>
 <p><small>Created: {{ post.createdAt|date('Y/m/d H:i') }}</small></p>
 <p>{{ post.content|nl2br }}</p>
@@ -332,9 +339,9 @@ name属性を付けなくても、app_[コントローラー名]_[アクショ�
 
 自動の割当のRute名を利用してもよいですが、　`app_xxxx_xxxx` という名前は冗長ですし、自分で簡素な名前を付けたほうが良いでしょう。
  
-コントローラーにルーティングを書くのは一覧性が良くないのでは？
+コントローラーにルーティングを書くのは一覧性が良くないのでは？と思う方もいるかもしれません。
 
-と思う方もいるかもしれません。ですが、Symfonyにはルート一覧を表示するコマンドがあります`bin/console debug:router を実行してみて下さい。 現在アプリケーションで有効になっているルーティング情報を見ることができます。
+けれども、Symfonyにはルート一覧を表示するコマンドがあります`bin/console debug:router を実行してみて下さい。 現在アプリケーションで有効になっているルーティング情報を見ることができます。
 
 ```
 $ php bin/console debug:router
@@ -593,7 +600,7 @@ public function showAction($id)
 {% form_theme form 'bootstrap_4_horizontal_layout.html.twig' %}
 ```
 
-# 8. 記事登録機能の作成
+## 8. 記事登録機能の作成
 
 
 ```php
@@ -628,10 +635,14 @@ public function showAction($id)
     }
 ```
 
+`$form->handleRequest($request)` でフォームから送信されてきたデータは全てPostエンティティへマッピングされます。
+EntityManagerクラスの `persist()` メソッドを呼び出しPostエンティティを新規に登録したいことをEntityManagerクラスへ知らせます。最後に `flush()` メソッドを呼び出しPostエンティティをデータベースへ保存します。
+
 タイトルと内容を入力して作成ボタンを押してみましょう。
 記事の作成に成功して一覧に戻ってきました。さきほど作った一覧が記事に表示されていることが確認できるでしょう。
 
-# 9. バリデーションの追加
+
+## 9. バリデーションの追加
 
 アプリケーションを開発する際には何かしらのバリデーションを設けることがほとんどでしょう。この章ではバリデーションを実装してみます。
 
@@ -700,10 +711,38 @@ if ($form->isSubmitted() && $form->isValid()) {
 もし、この他にどんなバリデーションを利用できるのか知りたければ一度公式のドキュメントに目を通してみるとよいでしょう。
 https://symfony.com/doc/3.4/validation.html#basic-constraints
 
-# 10. 削除機能の作成
 
+## 10. 削除機能の作成
+
+削除アクションとテンプレートに削除ボタンを追加します。
+
+コントローラーにdeleteActionを追加します。
+
+```php
+// src/AppBundle/Controller/BlogController.php
+    /**
+     * @Route("/{id}/delete", name="blog_delete", requirements={"id"="\d+"})
+     */
+    function deleteAction($id)
+    {
+        $em = $this->getDoctrine()->getManager();
+        $post = $em->getRepository(Post::class)->find($id);
+        if (!$post) {
+            throw $this->createNotFoundException(
+                'No post found for id '.$id
+            );
+        }
+        // 削除
+        $em->remove($post);
+        $em->flush();
+
+        return $this->redirectToRoute('blog_index');
+    }
 ```
- <table class="table table-bordered">
+
+```twig
+{# app/Resources/views/blog/index.html.twig #}
+      <table class="table table-bordered">
         <thead>
         <tr>
           <td>ID</td>
@@ -713,24 +752,118 @@ https://symfony.com/doc/3.4/validation.html#basic-constraints
         </tr>
         </thead>
         <tbody>
-          {# posts配列をループして、投稿記事の情報を表示 #}
           {% for post in posts %}
             <tr>
               <td><a href="{{ path('blog_show', {id: post.id}) }}">{{ post.id }}</a></td>
               <td>{{ post.title }}</td>
               <td>{{ post.createdAt|date('Y/m/d H:i') }}</td>
-              <td><a class="btn btn-danger" href="{{ path('blog_delete', {'id':post.id}) }}">削除</a></td>
+              {# ここを追記 #}
+              <td><a class="btn btn-danger" href="{{ path('blog_delete', {'id':post.id}) }}">削除</a></td>{# ここを追記 #}
             </tr>
           {% endfor %}
         </tbody>
       </table>
 ```
 
+削除ボタンをおしてみましょう。一覧から記事が削除されることが確認できるでしょう。
+
+
 # 11. 編集機能の作成
+
+コントローラーにeditActionを追加します。
+
+```php
+// src/AppBundle/Controller/BlogController.php
+
+    public function newAction(Request $request)
+    {
+        // ...
+
+        return $this->render('blog/new.html.twig', [
+            'post' => $post, // ここに追加
+            'form' => $form->createView(),
+        ]);
+    }
+
+    /**
+     * @Route("/{id}/edit", name="blog_edit", requirements={"id"="\d+"})
+     */
+    public function editAction(Request $request, $id)
+    {
+        $em = $this->getDoctrine()->getManager();
+        $post = $em->getRepository(Post::class)->find($id);
+        if (!$post) {
+            throw $this->createNotFoundException(
+                'No post found for id '.$id
+            );
+        }
+
+        $form = $this->createFormBuilder($post)
+            ->add('title')
+            ->add('content')
+            ->getForm();
+
+        $form->handleRequest($request);
+        if ($form->isSubmitted() && $form->isValid()) {
+            // フォームから送信されてきた値と一緒に更新日時も更新して保存
+            $post->setUpdatedAt(new \DateTime());
+            $em->flush();
+
+            return $this->redirectToRoute('blog_index');
+        }
+
+        // 新規作成するときと同じテンプレートを利用
+        return $this->render('blog/new.html.twig', [
+            'post' => $post,
+            'form' => $form->createView(),
+        ]);
+    }
+```
+
+editActionはnewAcctionとあまり変わりません。違いは新規作成ではないので保存済みのリポジトリからpostクラスを一度取得して、それにフォームの値をマッピングします。
+
+また、編集フォームは登録フォームと表示項目も特に変わらないためそのまま利用します。 `new.thml.twig`　ではフォームをレンダリングするために `{{ form_start(form) }}` を利用していました。
+このtwig関数を利用していれば、postクラスの状態から判断して、新規作成と編集とでPOST先のアクションを自動で切り替えてくれます。
+
+ただしsubmitボタンが「作成」のままになっているため、編集する場合には「編集」とボタン表示の出し分けをしてあげましょう。
+
+```twig
+{# app/Resources/views/blog/new.html.twig #}
+  {{ form_start(form) }}
+    {{ form_widget(form) }}
+    <a class="btn btn-light" href="{{ path('blog_index') }}">一覧に戻る</a>
+    <button type="submit" class="btn btn-primary">{{ post.id ? '編集' : '作成' }}</button>
+  {{ form_end(form) }}
+```
+
+一覧ページに編集ボタンを追加します
+
+```twig
+{# app/Resources/views/blog/index.html.twig #}
+
+{% for post in posts %}
+  <tr>
+    <td><a href="{{ path('blog_show', {id: post.id}) }}">{{ post.id }}</a></td>
+    <td>{{ post.title }}</td>
+    <td>{{ post.createdAt|date('Y/m/d H:i') }}</td>
+    <td>
+      {# ここに編集ボタン追加 #}
+      <a class="btn btn-info" href="{{ path('blog_edit', {'id': post.id}) }}">編集</a>
+      <a class="btn btn-danger" href="{{ path('blog_delete', {'id': post.id}) }}">削除</a>
+    </td>
+  </tr>
+{% endfor %}
+```
+
+編集ボタンをクリックすると記事の編集ができます。先程変更したsubmitボタンは「編集」と表示されているはずです。
+新しい記事を書くボタンを押した場合には、submitボタンは作成と表示されています。
+
+ブログのチュートリアルはここまでです。
+
+ここから先はリファクタリングしながら、symfonyの便利機能を紹介していきます。
 
 # 追加コンテンツ(予定)
 
-* フラッシュメッセージ表示
 * ParamConverterを利用したエンティティの取得
 * FormTypeの導入
 * createed_at, updated_atの自動挿入
